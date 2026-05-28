@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rastreador de Distância — ADS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --panel: #111827;
+      --border: #1e2d45;
+      --accent: #00d4ff;
+      --accent2: #ff6b35;
+      --text: #e8f4fd;
+      --muted: #5a7a99;
+      --success: #00ff88;
+      --card: rgba(17, 24, 39, 0.92);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── TELA DE INÍCIO ── */
+    #screen-start {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      gap: 0;
+    }
+
+    .start-logo {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      opacity: 0.8;
+    }
+
+    .start-title {
+      font-size: 28px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .start-title span {
+      color: var(--accent);
+    }
+
+    .start-subtitle {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .divider {
+      width: 48px;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      margin: 0 auto 32px;
+      border-radius: 2px;
+    }
+
+    .input-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: block;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    #team-input {
+      width: 100%;
+      max-width: 320px;
+      padding: 14px 18px;
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 20px;
+    }
+
+    #team-input::placeholder { color: var(--muted); font-weight: 400; }
+    #team-input:focus { border-color: var(--accent); }
+
+    .btn-start {
+      width: 100%;
+      max-width: 320px;
+      padding: 16px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-start:active { transform: scale(0.97); opacity: 0.85; }
+
+    .ads-badge {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.8;
+      white-space: nowrap;
+    }
+
+    /* ── TELA PRINCIPAL ── */
+    #screen-main {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+    }
+
+    /* Cabeçalho */
+    #topbar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 500;
+      padding: 12px 16px 10px;
+      background: linear-gradient(180deg, rgba(10,14,26,0.95) 60%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar-course {
+      font-family: 'Space Mono', monospace;
+      font-size: 8px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .topbar-team {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+      max-width: 200px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 1.5s infinite;
+    }
+
+    .status-dot.stopped {
+      background: var(--accent2);
+      box-shadow: 0 0 8px var(--accent2);
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    /* Mapa */
+    #map {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+    }
+
+    /* Painel inferior */
+    #bottom-panel {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      z-index: 500;
+      padding: 0 16px 32px;
+      background: linear-gradient(0deg, rgba(10,14,26,0.98) 55%, transparent);
+    }
+
+    .distance-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px 14px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .dist-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .dist-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 42px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .dist-unit {
+      font-size: 18px;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .dist-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .btn-stop {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent2);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.15s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-stop:active { transform: scale(0.97); opacity: 0.85; }
+
+    .btn-stop .icon-stop {
+      width: 18px; height: 18px;
+      background: #fff;
+      border-radius: 3px;
+    }
+
+    /* ── MODAL RESULTADO ── */
+    #screen-result {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+    }
+
+    /* Área capturável */
+    #capture-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      padding: 40px 24px 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Fundo decorativo */
+    #capture-area::before {
+      content: '';
+      position: absolute;
+      top: -80px; right: -80px;
+      width: 260px; height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,212,255,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    #capture-area::after {
+      content: '';
+      position: absolute;
+      bottom: 40px; left: -60px;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,107,53,0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .result-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.25em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .result-team-name {
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+      margin-bottom: 32px;
+    }
+
+    .result-big {
+      font-family: 'Space Mono', monospace;
+      font-size: 64px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .result-unit-big {
+      font-size: 28px;
+      color: var(--muted);
+    }
+
+    .result-label-big {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 8px;
+      margin-bottom: 40px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .result-mini {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .result-mini-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 8px;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .result-mini-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .result-footer {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .result-footer-left {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      line-height: 1.7;
+    }
+
+    .result-footer-logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* Botões resultado */
+    #result-actions {
+      padding: 16px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-share {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.15s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-share:active { transform: scale(0.97); opacity: 0.85; }
+
+    .btn-new {
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      color: var(--muted);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-new:active { border-color: var(--accent); color: var(--accent); }
+
+    /* Leaflet overrides */
+    .leaflet-control-attribution { display: none !important; }
+    .leaflet-control-zoom { display: none !important; }
+
+    /* Ícone ponto fixo */
+    .fixed-marker-icon {
+      width: 22px; height: 22px;
+      background: var(--accent2);
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(255,107,53,0.6);
+    }
+
+    .user-marker-icon {
+      width: 18px; height: 18px;
+      background: var(--accent);
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(0,212,255,0.7);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 80px; left: 50%; transform: translateX(-50%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 50px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.3s;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #toast.show { opacity: 1; }
+
+    /* Loading GPS */
+    #gps-loading {
+      position: absolute;
+      inset: 0;
+      z-index: 600;
+      background: rgba(10,14,26,0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      backdrop-filter: blur(4px);
+    }
+
+    .gps-spinner {
+      width: 48px; height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .gps-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ TELA INÍCIO ══ -->
+<div id="screen-start">
+  <p class="start-logo">ADS · Análise e Desenvolvimento</p>
+  <h1 class="start-title">Rastreador de<br /><span>Distância</span></h1>
+  <p class="start-subtitle">Medição em linha reta · GPS</p>
+  <div class="divider"></div>
+
+  <label class="input-label" for="team-input">Nome da Equipe</label>
+  <input id="team-input" type="text" placeholder="Ex.: Equipe Alpha" maxlength="40" autocomplete="off" />
+  <button class="btn-start" id="btn-start">▶ &nbsp;INICIAR RASTREAMENTO</button>
+
+  <div class="ads-badge">
+    CURSO DE ANÁLISE E DESENVOLVIMENTO<br>DE SISTEMAS
+  </div>
+</div>
+
+<!-- ══ TELA PRINCIPAL ══ -->
+<div id="screen-main">
+  <div id="map"></div>
+
+  <div id="gps-loading">
+    <div class="gps-spinner"></div>
+    <p class="gps-text">Obtendo localização GPS…</p>
+  </div>
+
+  <div id="topbar">
+    <div class="topbar-left">
+      <span class="topbar-course">ADS · Rastreador</span>
+      <span class="topbar-team" id="topbar-team">Equipe</span>
+    </div>
+    <div class="status-dot" id="status-dot"></div>
+  </div>
+
+  <div id="bottom-panel">
+    <div class="distance-card">
+      <div class="dist-label">Distância em Linha Reta</div>
+      <div>
+        <span class="dist-value" id="dist-value">0<span class="dist-unit" id="dist-unit">m</span></span>
+      </div>
+      <div class="dist-desc" id="dist-desc">Aguardando posição…</div>
+    </div>
+    <button class="btn-stop" id="btn-stop">
+      <div class="icon-stop"></div>
+      PARAR E COMPARTILHAR
+    </button>
+  </div>
+</div>
+
+<!-- ══ TELA RESULTADO ══ -->
+<div id="screen-result">
+  <div id="capture-area">
+    <div class="result-tag">Resultado Final · ADS</div>
+    <div class="result-team-name" id="result-team"></div>
+
+    <div class="result-big" id="result-dist-big">—</div>
+    <div class="result-label-big">Distância percorrida em linha reta</div>
+
+    <div class="result-grid">
+      <div class="result-mini">
+        <div class="result-mini-label">Ponto de Origem</div>
+        <div class="result-mini-value" id="result-origin">—</div>
+      </div>
+      <div class="result-mini">
+        <div class="result-mini-label">Ponto Final</div>
+        <div class="result-mini-value" id="result-final">—</div>
+      </div>
+    </div>
+
+    <div class="result-footer">
+      <div class="result-footer-left">
+        ANÁLISE E DESENVOLVIMENTO<br>DE SISTEMAS
+      </div>
+      <div class="result-footer-logo">ADS</div>
+    </div>
+  </div>
+
+  <div id="result-actions">
+    <button class="btn-share" id="btn-share">
+      ↑ &nbsp;COMPARTILHAR RESULTADO
+    </button>
+    <button class="btn-new" id="btn-new">Nova Medição</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── Estado ──
+let map, fixedMarker, userMarker, accuracyCircle, linePath;
+let fixedLatLng = null;
+let watchId = null;
+let currentLatLng = null;
+let teamName = '';
+let trackingActive = false;
+let finalDistance = 0;
+let originCoords = null;
+let finalCoords = null;
+
+// ── Helpers ──
+function showToast(msg, dur = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function haversineDistance(a, b) {
+  const R = 6371000;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const lat1 = a.lat * Math.PI / 180;
+  const lat2 = b.lat * Math.PI / 180;
+  const x = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(x));
+}
+
+function formatDist(m) {
+  if (m >= 1000) return { val: (m/1000).toFixed(2), unit: 'km' };
+  return { val: Math.round(m).toString(), unit: 'm' };
+}
+
+function coordStr(ll) {
+  if (!ll) return '—';
+  return `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+}
+
+// ── Iniciar ──
+document.getElementById('btn-start').addEventListener('click', () => {
+  const val = document.getElementById('team-input').value.trim();
+  if (!val) {
+    document.getElementById('team-input').focus();
+    document.getElementById('team-input').style.borderColor = 'var(--accent2)';
+    showToast('⚠ Digite o nome da equipe');
+    return;
+  }
+  teamName = val;
+  document.getElementById('screen-start').style.display = 'none';
+  const sm = document.getElementById('screen-main');
+  sm.style.display = 'flex';
+  document.getElementById('topbar-team').textContent = teamName;
+  initMap();
+  startTracking();
+});
+
+document.getElementById('team-input').addEventListener('input', function() {
+  this.style.borderColor = '';
+});
+
+// ── Mapa ──
+function initMap() {
+  map = L.map('map', {
+    zoomControl: false,
+    attributionControl: false,
+    dragging: true,
+    touchZoom: true,
+    doubleClickZoom: false,
+  }).setView([-15.7801, -47.9292], 15);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 20,
+    subdomains: 'abcd',
+  }).addTo(map);
+}
+
+// ── GPS ──
+function startTracking() {
+  if (!navigator.geolocation) {
+    showToast('GPS não disponível neste dispositivo');
+    return;
+  }
+  trackingActive = true;
+
+  watchId = navigator.geolocation.watchPosition(
+    onPosition,
+    onError,
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+  );
+}
+
+function onPosition(pos) {
+  const ll = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  const acc = pos.coords.accuracy;
+  currentLatLng = ll;
+
+  // Primeiro fix: define ponto fixo
+  if (!fixedLatLng) {
+    fixedLatLng = ll;
+    originCoords = ll;
+    document.getElementById('gps-loading').style.display = 'none';
+    map.setView([ll.lat, ll.lng], 17);
+    drawFixedMarker();
+    showToast('📍 Ponto de origem definido!');
+  }
+
+  drawUserMarker(ll, acc);
+  updateLine(ll);
+  updateDistance(ll);
+
+  // Centraliza mapa no usuário
+  map.panTo([ll.lat, ll.lng], { animate: true, duration: 0.5 });
+}
+
+function onError(err) {
+  let msg = 'Erro no GPS';
+  if (err.code === 1) msg = 'Permissão de GPS negada';
+  else if (err.code === 2) msg = 'Localização indisponível';
+  else if (err.code === 3) msg = 'GPS: timeout';
+  showToast('⚠ ' + msg, 4000);
+}
+
+// ── Marcadores ──
+function drawFixedMarker() {
+  const icon = L.divIcon({ className: '', html: '<div class="fixed-marker-icon"></div>', iconSize: [22,22], iconAnchor: [11,11] });
+  fixedMarker = L.marker([fixedLatLng.lat, fixedLatLng.lng], { icon, zIndexOffset: 100 }).addTo(map);
+}
+
+function drawUserMarker(ll, acc) {
+  const icon = L.divIcon({ className: '', html: '<div class="user-marker-icon"></div>', iconSize: [18,18], iconAnchor: [9,9] });
+  if (!userMarker) {
+    userMarker = L.marker([ll.lat, ll.lng], { icon }).addTo(map);
+    accuracyCircle = L.circle([ll.lat, ll.lng], { radius: acc, color: '#00d4ff', fillColor: '#00d4ff', fillOpacity: 0.07, weight: 1 }).addTo(map);
+  } else {
+    userMarker.setLatLng([ll.lat, ll.lng]);
+    accuracyCircle.setLatLng([ll.lat, ll.lng]);
+    accuracyCircle.setRadius(acc);
+  }
+}
+
+function updateLine(ll) {
+  if (!fixedLatLng) return;
+  const coords = [[fixedLatLng.lat, fixedLatLng.lng], [ll.lat, ll.lng]];
+  if (!linePath) {
+    linePath = L.polyline(coords, { color: '#00d4ff', weight: 2, opacity: 0.7, dashArray: '6 6' }).addTo(map);
+  } else {
+    linePath.setLatLngs(coords);
+  }
+}
+
+function updateDistance(ll) {
+  if (!fixedLatLng) return;
+  const d = haversineDistance(fixedLatLng, ll);
+  finalDistance = d;
+  const { val, unit } = formatDist(d);
+  document.getElementById('dist-value').innerHTML = val + '<span class="dist-unit">' + unit + '</span>';
+  document.getElementById('dist-desc').textContent = `Desde o ponto de origem`;
+}
+
+// ── Parar ──
+document.getElementById('btn-stop').addEventListener('click', stopTracking);
+
+function stopTracking() {
+  if (!currentLatLng) {
+    showToast('Aguarde o GPS ser detectado');
+    return;
+  }
+  trackingActive = false;
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  document.getElementById('status-dot').classList.add('stopped');
+  finalCoords = currentLatLng;
+  showResult();
+}
+
+// ── Resultado ──
+function showResult() {
+  document.getElementById('screen-result').style.display = 'flex';
+
+  document.getElementById('result-team').textContent = teamName;
+
+  const { val, unit } = formatDist(finalDistance);
+  document.getElementById('result-dist-big').innerHTML =
+    val + '<span style="font-size:28px;color:var(--muted);margin-left:6px">' + unit + '</span>';
+
+  document.getElementById('result-origin').textContent = originCoords ? `${originCoords.lat.toFixed(4)}, ${originCoords.lng.toFixed(4)}` : '—';
+  document.getElementById('result-final').textContent = finalCoords ? `${finalCoords.lat.toFixed(4)}, ${finalCoords.lng.toFixed(4)}` : '—';
+}
+
+// ── Compartilhar ──
+document.getElementById('btn-share').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-share');
+  btn.textContent = 'Gerando imagem…';
+  btn.disabled = true;
+
+  try {
+    const area = document.getElementById('capture-area');
+    const canvas = await html2canvas(area, {
+      backgroundColor: '#0a0e1a',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) { showToast('Erro ao gerar imagem'); return; }
+
+      const { val, unit } = formatDist(finalDistance);
+      const fileName = `ads-distancia-${val}${unit}.png`;
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `${teamName} — ${val} ${unit}`,
+            text: `🎯 ${teamName} percorreu ${val} ${unit} em linha reta!\nCurso de Análise e Desenvolvimento de Sistemas`,
+            files: [file],
+          });
+        } catch (e) {
+          if (e.name !== 'AbortError') fallbackShare(canvas, fileName);
+        }
+      } else if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `${teamName} — ${val} ${unit}`,
+            text: `🎯 ${teamName} percorreu ${val} ${unit} em linha reta!\nCurso de Análise e Desenvolvimento de Sistemas`,
+          });
+        } catch (e) { fallbackShare(canvas, fileName); }
+      } else {
+        fallbackShare(canvas, fileName);
+      }
+
+      btn.innerHTML = '↑ &nbsp;COMPARTILHAR RESULTADO';
+      btn.disabled = false;
+    }, 'image/png');
+  } catch (e) {
+    showToast('Erro ao capturar tela');
+    btn.innerHTML = '↑ &nbsp;COMPARTILHAR RESULTADO';
+    btn.disabled = false;
+  }
+});
+
+function fallbackShare(canvas, fileName) {
+  const url = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  showToast('Imagem baixada com sucesso!');
+}
+
+// ── Nova medição ──
+document.getElementById('btn-new').addEventListener('click', () => {
+  // Reset
+  fixedLatLng = null;
+  userMarker = null;
+  accuracyCircle = null;
+  linePath = null;
+  currentLatLng = null;
+  finalDistance = 0;
+  originCoords = null;
+  finalCoords = null;
+  trackingActive = false;
+
+  document.getElementById('screen-result').style.display = 'none';
+  document.getElementById('screen-main').style.display = 'none';
+  document.getElementById('screen-start').style.display = 'flex';
+  document.getElementById('team-input').value = '';
+  document.getElementById('status-dot').classList.remove('stopped');
+  document.getElementById('dist-value').innerHTML = '0<span class="dist-unit">m</span>';
+  document.getElementById('dist-desc').textContent = 'Aguardando posição…';
+  document.getElementById('gps-loading').style.display = 'flex';
+
+  if (map) { map.remove(); map = null; fixedMarker = null; }
+});
+</script>
+</body>
+</html>
